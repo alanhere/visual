@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plane Landing – y = mx + c</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f0f4ff; font-family: 'Segoe UI', sans-serif; color: #222; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 10px; }
+  h1 { color: #1a4a9e; font-size: 1.4em; margin: 8px 0 4px; letter-spacing: 1px; }
+  #subtitle { color: #556; font-size: 0.85em; margin-bottom: 8px; }
+  #game-wrap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  canvas { border: 2px solid #bbc; border-radius: 8px; background: #fff; }
+  #panel { background: #fff; border: 1px solid #ccd; border-radius: 10px; padding: 16px; width: 240px; display: flex; flex-direction: column; gap: 11px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+
+  #mode-badge { text-align: center; padding: 5px 10px; border-radius: 20px; font-size: 0.8em; font-weight: bold; letter-spacing: 1px; }
+  .badge-easy { background: #e6f9ee; color: #0a7a3e; border: 1px solid #0f9b58; }
+  .badge-hard { background: #fff3e0; color: #b85000; border: 1px solid #e08020; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+  #equation-display { background: #eef3ff; border: 1px solid #b0c0ee; border-radius: 8px; padding: 10px; text-align: center; font-size: 1.05em; color: #1a4a9e; font-weight: bold; letter-spacing: 1px; min-height: 36px; }
+
+  #easy-inputs { display: flex; flex-direction: column; gap: 9px; }
+  .input-group label { display: block; font-size: 0.8em; color: #556; margin-bottom: 3px; }
+  .input-group input[type=number] { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #bbc; background: #f8f9ff; color: #222; font-size: 1em; outline: none; transition: border 0.2s; }
+  .input-group input[type=number]:focus { border-color: #1a4a9e; }
+
+  #hard-inputs { display: none; flex-direction: column; gap: 8px; }
+  #hard-inputs label { font-size: 0.8em; color: #b85000; text-align: center; }
+  #eq-builder { display: flex; align-items: center; gap: 4px; justify-content: center; flex-wrap: wrap; }
+  #eq-builder span { color: #1a4a9e; font-weight: bold; font-size: 1em; }
+  .eq-inp { width: 52px; padding: 6px 5px; border-radius: 6px; border: 1px solid #bbc; background: #f8f9ff; color: #222; font-size: 1em; text-align: center; outline: none; transition: border 0.2s; }
+  .eq-inp:focus { border-color: #b85000; }
+  #hard-preview { text-align: center; font-size: 0.82em; color: #778; min-height: 18px; }
+
+  #btn-land { background: #e94560; border: none; color: #fff; padding: 10px; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; transition: background 0.2s; letter-spacing: 1px; }
+  #btn-land:hover { background: #c73652; }
+  #btn-next { background: #0f9b58; border: none; color: #fff; padding: 10px; border-radius: 8px; font-size: 1em; font-weight: bold; cursor: pointer; display: none; transition: background 0.2s; }
+  #btn-next:hover { background: #0c7a46; }
+  #feedback { border-radius: 8px; padding: 10px; font-size: 0.85em; text-align: center; min-height: 40px; line-height: 1.4; display: none; }
+  .fb-good { background: #e6f9ee; border: 1px solid #0f9b58; color: #0a5c30; }
+  .fb-bad  { background: #fdecea; border: 1px solid #e94560; color: #8b1a2a; }
+  #score-bar { display: flex; justify-content: space-between; font-size: 0.82em; color: #556; }
+  #hint { font-size: 0.78em; color: #889; text-align: center; line-height: 1.4; }
+  #attempts-dots { display: flex; gap: 5px; justify-content: center; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #dde; }
+  .dot.used { background: #e94560; }
+</style>
+</head>
+<body>
+<h1>✈ Plane Landing Challenge</h1>
+<div id="subtitle">Land the plane by identifying the correct equation!</div>
+<div id="game-wrap">
+  <canvas id="cv" width="480" height="420"></canvas>
+  <div id="panel">
+    <div id="score-bar"><span>Score: <b id="score">0</b></span><span>Level: <b id="level">1</b></span></div>
+    <div id="mode-badge" class="badge-easy">✏️ EASY MODE</div>
+    <div id="equation-display">y = mx + c</div>
+
+    <div id="easy-inputs">
+      <div class="input-group">
+        <label>Slope (m)</label>
+        <input type="number" id="inp-m" step="any" placeholder="e.g. -3">
+      </div>
+      <div class="input-group">
+        <label>Y-intercept (c)</label>
+        <input type="number" id="inp-c" step="any" placeholder="e.g. 7">
+      </div>
+    </div>
+
+    <div id="hard-inputs">
+      <label>📐 Read the graph and write the equation:</label>
+      <div id="eq-builder">
+        <span>y =</span>
+        <input class="eq-inp" id="h-m" type="number" step="any" placeholder="m">
+        <span>x +</span>
+        <input class="eq-inp" id="h-c" type="number" step="any" placeholder="c">
+      </div>
+      <div id="hard-preview">–</div>
+    </div>
+
+    <div id="attempts-dots"></div>
+    <button id="btn-land" onclick="attemptLanding()">🛬 LAND PLANE</button>
+    <button id="btn-next" onclick="nextLevel()">▶ NEXT LEVEL</button>
+    <div id="feedback"></div>
+    <div id="hint"></div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const OX = 60, OY = 370, CELL = 40;
+let state = {}, clouds = [];
+let planeAnim = null;
+let score = 0, level = 1;
+const MAX_ATT = 3;
+let attemptsUsed = 0;
+let hardMode = false;
+
+const levels = [
+  { m:  1,   c: 1,  rx: 3, hint: "Positive slope → line goes uphill ↗" },
+  { m:  0.5, c: 2,  rx: 4, hint: "A fraction as slope means a gentle rise" },
+  { m:  2,   c: 1,  rx: 2, hint: "Slope of 2: rises 2 units for every 1 right" },
+  { m: -1,   c: 6,  rx: 3, hint: "Negative slope → line goes downhill ↘" },
+  { m: -0.5, c: 6,  rx: 4, hint: "Gentle negative slope – falls slowly" },
+  { m: -2,   c: 7,  rx: 2, hint: "Steep negative slope – falls quickly" },
+  { m:  1,   c: 3,  rx: 4, hint: "Find where the line crosses the y-axis, then count the rise over run" },
+  { m: -1,   c: 7,  rx: 4, hint: "Pick two clear points on the line and calculate the slope" },
+  { m:  2,   c: 0,  rx: 3, hint: "Does the line pass through the origin? That tells you c!" },
+  { m: -2,   c: 8,  rx: 3, hint: "Count carefully: how many units down for each unit right?" },
+  { m:  3,   c: 1,  rx: 2, hint: "Very steep – rises 3 units for every 1 unit across" },
+  { m: -3,   c: 8,  rx: 2, hint: "Steep and falling – check the y-intercept carefully" },
+];
+
+function gToC(gx, gy) { return { x: OX + gx * CELL, y: OY - gy * CELL }; }
+
+function buildEqText(m, c) {
+  let s = 'y = ';
+  s += (m === 1) ? 'x' : (m === -1) ? '-x' : `${m}x`;
+  if      (c > 0) s += ` + ${c}`;
+  else if (c < 0) s += ` - ${Math.abs(c)}`;
+  return s;
+}
+
+function makeClouds() {
+  clouds = [];
+  for (let i = 0; i < 5; i++)
+    clouds.push({ x: Math.random() * cv.width, y: 20 + Math.random() * 60, r: 18 + Math.random() * 22 });
+}
+
+function drawGrid() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  // White sky
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // Light blue sky tint at top
+  const sky = ctx.createLinearGradient(0, 0, 0, OY - 8 * CELL);
+  sky.addColorStop(0, '#ddeeff');
+  sky.addColorStop(1, '#f5f9ff');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, cv.width, OY - 8 * CELL + 10);
+
+  // Clouds
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  clouds.forEach(cl => {
+    ctx.beginPath(); ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cl.x + cl.r * 0.7, cl.y + 5, cl.r * 0.7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cl.x - cl.r * 0.6, cl.y + 6, cl.r * 0.6, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Grid lines
+  for (let gx = 0; gx <= 9; gx++) {
+    const p = gToC(gx, 0);
+    ctx.strokeStyle = '#dde2ee'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(p.x, OY - 8 * CELL - 10); ctx.lineTo(p.x, OY + 5); ctx.stroke();
+  }
+  for (let gy = 0; gy <= 8; gy++) {
+    const p = gToC(0, gy);
+    ctx.strokeStyle = '#dde2ee'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(OX - 5, p.y); ctx.lineTo(OX + 9 * CELL + 10, p.y); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = '#334477'; ctx.lineWidth = 2;
+  const ax = gToC(0, 0);
+  ctx.beginPath(); ctx.moveTo(OX - 5, ax.y); ctx.lineTo(OX + 9 * CELL + 15, ax.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax.x, OY - 8 * CELL - 15); ctx.lineTo(ax.x, OY + 5); ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = '#445'; ctx.font = '11px Segoe UI';
+  for (let gx = 1; gx <= 9; gx++) { const p = gToC(gx, 0); ctx.fillText(gx, p.x - 4, ax.y + 15); }
+  for (let gy = 1; gy <= 8; gy++) { const p = gToC(0, gy); ctx.fillText(gy, OX - 20, p.y + 4); }
+  ctx.fillStyle = '#334477'; ctx.font = 'bold 13px Segoe UI';
+  ctx.fillText('x', OX + 9 * CELL + 18, ax.y - 4);
+  ctx.fillText('y', ax.x + 6, OY - 8 * CELL - 18);
+}
+
+function drawRunway() {
+  const { m, c, rx } = state.target;
+  const rx1 = rx - 1, rx2 = rx + 1;
+  const p1 = gToC(rx1, m * rx1 + c), p2 = gToC(rx2, m * rx2 + c);
+
+  ctx.shadowColor = '#e08000'; ctx.shadowBlur = 10;
+  ctx.strokeStyle = '#e09000'; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (let i = 0; i <= 4; i++) {
+    const t = i / 4, lx = rx1 + t * 2, ly = m * lx + c, lp = gToC(lx, ly);
+    ctx.fillStyle = i % 2 === 0 ? '#ffcc00' : '#ee3300';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 6;
+    ctx.beginPath(); ctx.arc(lp.x, lp.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+}
+
+function drawTargetLine() {
+  const { m, c } = state.target;
+  ctx.save(); ctx.strokeStyle = '#1155cc'; ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 4]);
+  ctx.beginPath();
+  let first = true;
+  for (let gx = 0; gx <= 9; gx += 0.05) {
+    const gy = m * gx + c, p = gToC(gx, gy);
+    const ok = p.x >= OX - 2 && p.x <= OX + 9 * CELL + 2 && p.y >= OY - 8 * CELL - 2 && p.y <= OY + 2;
+    if (!ok) { first = true; continue; }
+    first ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+    first = false;
+  }
+  ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+}
+
+function drawLine(m, c, colour, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = colour; ctx.lineWidth = 2;
+  ctx.beginPath();
+  let first = true;
+  for (let gx = 0; gx <= 9; gx += 0.05) {
+    const gy = m * gx + c, p = gToC(gx, gy);
+    const ok = p.x >= OX - 2 && p.x <= OX + 9 * CELL + 2 && p.y >= OY - 8 * CELL - 2 && p.y <= OY + 2;
+    if (!ok) { first = true; continue; }
+    first ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+    first = false;
+  }
+  ctx.stroke(); ctx.restore();
+}
+
+function drawPlane(gx, gy, angle) {
+  const p = gToC(gx, gy);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(angle);
+  // Body
+  ctx.fillStyle = '#c0d8f0';
+  ctx.beginPath(); ctx.ellipse(0, 0, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4477aa'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(0, 0, 18, 6, 0, 0, Math.PI * 2); ctx.stroke();
+  // Wing
+  ctx.fillStyle = '#90b8d8';
+  ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-12, 12); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill();
+  // Tail
+  ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-20, -8); ctx.lineTo(-12, 0); ctx.closePath(); ctx.fill();
+  // Nose
+  ctx.fillStyle = '#ddeeff';
+  ctx.beginPath(); ctx.arc(18, 0, 5, 0, Math.PI * 2); ctx.fill();
+  // Window
+  ctx.fillStyle = '#2255aa';
+  ctx.beginPath(); ctx.arc(8, -2, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawScene(progress, flyM, flyC) {
+  drawGrid();
+  if (hardMode) drawTargetLine();
+  drawRunway();
+
+  const { m, c, rx } = state.target;
+  if (progress !== null) {
+    drawLine(flyM, flyC, '#2288ff', 0.6);
+    const gx = progress * rx;
+    const gy = flyM * gx + flyC;
+    drawPlane(gx, gy, Math.atan2(flyM * CELL, -CELL));
+  } else {
+    const startGy = Math.min(Math.max(m * 0.3 + c, 0.5), 7.8);
+    drawPlane(0.3, startGy, 0);
+  }
+}
+
+function updateModeUI() {
+  const badge = document.getElementById('mode-badge');
+  const eqDisp = document.getElementById('equation-display');
+  const easyDiv = document.getElementById('easy-inputs');
+  const hardDiv = document.getElementById('hard-inputs');
+  if (hardMode) {
+    badge.className = 'badge-hard'; badge.textContent = '🔥 HARD MODE';
+    eqDisp.textContent = '? = ?x + ?  — read the graph!';
+    eqDisp.style.color = '#b85000';
+    easyDiv.style.display = 'none';
+    hardDiv.style.display = 'flex';
+  } else {
+    badge.className = 'badge-easy'; badge.textContent = '✏️ EASY MODE';
+    eqDisp.style.color = '#1a4a9e';
+    easyDiv.style.display = 'flex';
+    hardDiv.style.display = 'none';
+  }
+}
+
+function updateHardPreview() {
+  const m = parseFloat(document.getElementById('h-m').value);
+  const c = parseFloat(document.getElementById('h-c').value);
+  const prev = document.getElementById('hard-preview');
+  prev.textContent = (!isNaN(m) && !isNaN(c)) ? buildEqText(m, c) : '–';
+}
+
+function initLevel() {
+  if (planeAnim) { cancelAnimationFrame(planeAnim); planeAnim = null; }
+  attemptsUsed = 0;
+  hardMode = level > 6;
+  ['inp-m','inp-c','h-m','h-c'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('hard-preview').textContent = '–';
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('btn-next').style.display = 'none';
+  document.getElementById('btn-land').style.display = 'block';
+  document.getElementById('level').textContent = level;
+  document.getElementById('score').textContent = score;
+
+  const lvl = levels[(level - 1) % levels.length];
+  state.target = { m: lvl.m, c: lvl.c, rx: lvl.rx };
+  document.getElementById('hint').textContent = lvl.hint;
+
+  updateModeUI();
+  if (!hardMode) document.getElementById('equation-display').textContent = buildEqText(lvl.m, lvl.c);
+
+  updateDots(); makeClouds(); drawScene(null);
+
+  if (level === 7) {
+    const fb = document.getElementById('feedback');
+    fb.className = 'fb-bad'; fb.style.display = 'block';
+    fb.innerHTML = '🔥 <b>Hard Mode unlocked!</b><br>The equation is now hidden – read the graph and write the equation yourself!';
+  }
+}
+
+function updateDots() {
+  const d = document.getElementById('attempts-dots'); d.innerHTML = '';
+  for (let i = 0; i < MAX_ATT; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i < attemptsUsed ? ' used' : '');
+    d.appendChild(dot);
+  }
+}
+
+function animateLanding(flyM, flyC, cb) {
+  if (planeAnim) cancelAnimationFrame(planeAnim);
+  const start = performance.now(), dur = 1800;
+  function frame(now) {
+    const t = Math.min((now - start) / dur, 1);
+    drawScene(t, flyM, flyC);
+    t < 1 ? (planeAnim = requestAnimationFrame(frame)) : cb();
+  }
+  planeAnim = requestAnimationFrame(frame);
+}
+
+function attemptLanding() {
+  const mVal = parseFloat(document.getElementById(hardMode ? 'h-m' : 'inp-m').value);
+  const cVal = parseFloat(document.getElementById(hardMode ? 'h-c' : 'inp-c').value);
+  const fb = document.getElementById('feedback');
+  if (isNaN(mVal) || isNaN(cVal)) {
+    fb.className = 'fb-bad'; fb.style.display = 'block';
+    fb.textContent = 'Please fill in both values.'; return;
+  }
+  attemptsUsed++; updateDots();
+  const tgt = state.target;
+  const correct = mVal === tgt.m && cVal === tgt.c;
+
+  animateLanding(mVal, cVal, () => {
+    if (correct) {
+      const pts = attemptsUsed === 1 ? 10 : attemptsUsed === 2 ? 6 : 3;
+      score += pts;
+      document.getElementById('score').textContent = score;
+      fb.className = 'fb-good'; fb.style.display = 'block';
+      fb.innerHTML = `✅ Perfect landing! <b>+${pts} pts</b><br>${buildEqText(tgt.m, tgt.c)}`;
+      document.getElementById('btn-land').style.display = 'none';
+      document.getElementById('btn-next').style.display = 'block';
+      drawLine(tgt.m, tgt.c, '#e08000', 0.8);
+    } else {
+      const mOk = mVal === tgt.m, cOk = cVal === tgt.c;
+      if (attemptsUsed >= MAX_ATT) {
+        fb.className = 'fb-bad'; fb.style.display = 'block';
+        fb.innerHTML = `💥 Crashed! Answer: <b>${buildEqText(tgt.m, tgt.c)}</b>`;
+        document.getElementById('btn-land').style.display = 'none';
+        document.getElementById('btn-next').style.display = 'block';
+        drawScene(null); drawLine(tgt.m, tgt.c, '#e08000', 0.9);
+      } else {
+        const msg = mOk ? '✓ Slope correct – check your y-intercept'
+                  : cOk ? '✓ Y-intercept correct – check your slope'
+                        : '✗ Both slope and y-intercept need adjusting';
+        fb.className = 'fb-bad'; fb.style.display = 'block';
+        fb.innerHTML = `${msg}<br><small>${MAX_ATT - attemptsUsed} attempt(s) left.</small>`;
+        drawScene(null);
+      }
+    }
+  });
+}
+
+function nextLevel() { level++; initLevel(); }
+
+['h-m','h-c'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updateHardPreview);
+  document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') attemptLanding(); });
+});
+['inp-m','inp-c'].forEach(id =>
+  document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') attemptLanding(); })
+);
+
+initLevel();
+</script>
+</body>
+</html>
